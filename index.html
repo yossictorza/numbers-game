@@ -102,6 +102,27 @@
   }
   .howto b { color: #0f766e; }
   footer { text-align: center; font-size: 13px; color: #7fa8a2; }
+  .reset-zone { display: flex; justify-content: center; padding-top: 10px; margin-top: 6px; border-top: 1px dashed #cfe6e1; }
+  .btn-reset {
+    background: transparent; color: #7fa8a2; font-size: 14px; font-weight: 700;
+    padding: 10px 18px; border: 1.5px solid #d7ece8; border-radius: 999px;
+  }
+  .confirm-backdrop {
+    position: fixed; inset: 0; z-index: 50; display: none;
+    align-items: center; justify-content: center; padding: 24px;
+    background: rgba(19,78,74,.45); backdrop-filter: blur(3px);
+  }
+  .confirm-backdrop.show { display: flex; animation: fadein .2s ease-out; }
+  .confirm-box {
+    background: #fff; border-radius: 22px; padding: 26px 22px; width: min(92vw, 380px);
+    text-align: center; box-shadow: 0 24px 60px rgba(0,0,0,.3);
+    display: flex; flex-direction: column; gap: 12px;
+  }
+  .confirm-box h2 { font-size: 24px; font-weight: 900; }
+  .confirm-box p { font-size: 16px; color: #47706b; line-height: 1.5; }
+  .confirm-box .row { display: flex; gap: 10px; margin-top: 6px; }
+  .confirm-box .row button { flex: 1; }
+  .btn-danger { background: linear-gradient(135deg, #dc2626, #f87171); color: #fff; box-shadow: 0 6px 16px rgba(220,38,38,.35); }
 </style>
 </head>
 <body>
@@ -118,8 +139,7 @@
   </header>
 
   <div class="toolbar">
-    <button class="btn-primary" id="newGameBtn" type="button">משחק חדש</button>
-    <button class="btn-ghost" id="undoBtn" type="button">ביטול מהלך</button>
+    <button class="btn-ghost" id="undoBtn" type="button" style="flex:1">ביטול מהלך</button>
     <button class="btn-install" id="installBtn" type="button">התקנת האפליקציה</button>
   </div>
 
@@ -140,6 +160,20 @@
     שני אריחים עם אותו מספר שמתנגשים מתחברים לאחד כפול. המטרה: ליצור אריח של <b>2048</b>!
   </div>
   <footer>השיא נשמר במכשיר שלכם</footer>
+  <div class="reset-zone">
+    <button class="btn-reset" id="newGameBtn" type="button">משחק חדש</button>
+  </div>
+</div>
+
+<div class="confirm-backdrop" id="confirmBackdrop" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+  <div class="confirm-box">
+    <h2 id="confirmTitle">להתחיל משחק חדש?</h2>
+    <p id="confirmText">המשחק הנוכחי יתאפס ולא יהיה אפשר לחזור אליו.</p>
+    <div class="row">
+      <button class="btn-primary" id="confirmCancel" type="button">להמשיך לשחק</button>
+      <button class="btn-danger" id="confirmReset" type="button">כן, לאפס</button>
+    </div>
+  </div>
 </div>
 
 <script>
@@ -337,10 +371,28 @@ function showOverlay(title, text, primaryLabel, primaryFn, secondaryLabel, secon
 }
 function hideOverlay() { overlay.classList.remove("show"); }
 
-document.getElementById("newGameBtn").addEventListener("click", newGame);
+const confirmBackdrop = document.getElementById("confirmBackdrop");
+const confirmText = document.getElementById("confirmText");
+let confirmOpen = false;
+function askReset() {
+  // בתחילת משחק אין מה לאבד — מאפסים בלי לשאול
+  if (score === 0 && !previous) { newGame(); return; }
+  confirmText.textContent = "המשחק הנוכחי (ניקוד " + score + ") יתאפס ולא יהיה אפשר לחזור אליו.";
+  confirmOpen = true;
+  confirmBackdrop.classList.add("show");
+}
+function closeConfirm() {
+  confirmOpen = false;
+  confirmBackdrop.classList.remove("show");
+}
+document.getElementById("newGameBtn").addEventListener("click", askReset);
+document.getElementById("confirmCancel").addEventListener("click", closeConfirm);
+document.getElementById("confirmReset").addEventListener("click", () => { closeConfirm(); newGame(); });
+confirmBackdrop.addEventListener("click", e => { if (e.target === confirmBackdrop) closeConfirm(); });
 undoBtn.addEventListener("click", undo);
 
 document.addEventListener("keydown", e => {
+  if (confirmOpen) { if (e.key === "Escape") closeConfirm(); return; }
   const map = {
     ArrowLeft: 0, ArrowUp: 3, ArrowRight: 2, ArrowDown: 1,
     a: 0, w: 3, d: 2, s: 1, A: 0, W: 3, D: 2, S: 1
@@ -363,6 +415,7 @@ document.addEventListener("touchmove", e => {
   }
 }, { passive: false });
 document.addEventListener("touchend", e => {
+  if (confirmOpen) { touchX = touchY = null; return; }
   if (touchX === null) return;
   const t = e.changedTouches[0];
   const dx = t.clientX - touchX;

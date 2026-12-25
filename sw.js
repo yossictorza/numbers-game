@@ -1,4 +1,4 @@
-const CACHE = "numbers-game-v2";
+const CACHE = "numbers-game-v3";
 const ASSETS = [
   "./",
   "./index.html",
